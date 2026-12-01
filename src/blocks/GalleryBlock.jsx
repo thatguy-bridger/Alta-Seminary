@@ -1,6 +1,7 @@
 import React from 'react';
 import { EditableText } from '../admin-app/builder/EditableText.jsx';
 import { RichText } from './richText.jsx';
+import { ImageOverlay } from './ImageOverlay.jsx';
 import { textStyleToCss } from '../admin-app/builder/textStyle.js';
 
 // See DirectoryTeaserBlock.jsx for the `items` pre-fetch-vs-client-fetch pattern.
@@ -90,19 +91,15 @@ function Lightbox({ photos, index, onClose, onNavigate }) {
 
   React.useEffect(() => {
     function onKeyDown(e) {
-      if (e.key === 'Escape') onClose();
-      else if (e.key === 'ArrowRight') onNavigate((index + 1) % photos.length);
+      if (e.key === 'ArrowRight') onNavigate((index + 1) % photos.length);
       else if (e.key === 'ArrowLeft') onNavigate((index - 1 + photos.length) % photos.length);
     }
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [index, photos.length, onClose, onNavigate]);
+  }, [index, photos.length, onNavigate]);
 
   return (
-    <div
-      onClick={onClose}
-      style={{ position: 'fixed', inset: 0, background: 'rgba(20,20,22,0.9)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', zIndex: 1000, cursor: 'zoom-out', padding: 'var(--space-6)' }}
-    >
+    <ImageOverlay onClose={onClose} label={photo.alt_text || photo.caption}>
       <img src={photo.image_url} alt={photo.alt_text || photo.caption || ''} style={{ maxWidth: '100%', maxHeight: '80vh', borderRadius: 'var(--radius-md)' }} />
       {photo.caption && (
         <p style={{ color: '#fff', fontFamily: 'var(--font-sans)', fontSize: 'var(--fs-small)', marginTop: 'var(--space-3)' }}>{photo.caption}</p>
@@ -113,7 +110,7 @@ function Lightbox({ photos, index, onClose, onNavigate }) {
           <button onClick={(e) => { e.stopPropagation(); onNavigate((index + 1) % photos.length); }} style={navButtonStyle}>Next ›</button>
         </div>
       )}
-    </div>
+    </ImageOverlay>
   );
 }
 

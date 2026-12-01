@@ -220,6 +220,7 @@ export const BLOCK_REGISTRY = {
     },
     fields: [
       // 'auto' (and, automatically, any slider with no images in it) sizes the slider to its tallest slide -- see carouselFitsContent in CarouselBlock.jsx.
+      { key: 'disableEnlarge', kind: 'toggle', label: 'Turn off click-to-enlarge on photo slides (photos with a link always open the link)' },
       { key: 'aspectRatio', kind: 'select', label: 'Slide height / image shape', options: [{value:'auto',label:'Fit the tallest slide (best for buttons and text)'},{value:'21:9',label:'21:9 (ultra-wide)'},{value:'16:9',label:'16:9 (default)'},{value:'4:3',label:'4:3'},{value:'1:1',label:'Square'},{value:'9:16',label:'9:16 (vertical)'}] },
       { key: 'showBackground', kind: 'toggle', label: "Show the slider's background (the card behind each slide, and its shadow)" },
       { key: 'smoothScroll', kind: 'toggle', label: 'Smooth slider (a slow, continuous side-scroll like a ticker -- no jumping between slides)' },

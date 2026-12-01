@@ -3,6 +3,7 @@ import { EditableText } from '../admin-app/builder/EditableText.jsx';
 import { EditableImage } from '../admin-app/builder/EditableImage.jsx';
 import { textStyleToCss } from '../admin-app/builder/textStyle.js';
 import { RichText } from './richText.jsx';
+import { ImageOverlay } from './ImageOverlay.jsx';
 
 const RATIO_PRESET_KEYS = ['1:1', '4:3', '16:9', '9:16'];
 
@@ -106,12 +107,9 @@ export function ImageBlock({
         </figcaption>
       )}
       {!editable && lightbox && open && (
-        <div
-          onClick={() => setOpen(false)}
-          style={{ position: 'fixed', inset: 0, background: 'rgba(20,20,22,0.9)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, cursor: 'zoom-out', padding: 'var(--space-6)' }}
-        >
-          <img src={imageUrl} alt={alt} style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 'var(--radius-md)' }} />
-        </div>
+        <ImageOverlay onClose={() => setOpen(false)} label={alt}>
+          <img src={imageUrl} alt={alt} style={{ maxWidth: '100%', maxHeight: '100%', minHeight: 0, borderRadius: 'var(--radius-md)' }} />
+        </ImageOverlay>
       )}
     </figure>
   );

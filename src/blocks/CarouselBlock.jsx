@@ -19,6 +19,7 @@ import { BLOCK_REGISTRY, BLOCK_TYPES, isInlineField } from './registry.js';
 // (render time), never at module-evaluation time.
 import { BLOCK_COMPONENTS } from './BlockRenderer.jsx';
 import { formatSiteDate } from '../lib/dateFormat.js';
+import { ImageOverlay } from './ImageOverlay.jsx';
 
 const SPEED_MS = { slow: 5000, normal: 3000, fast: 1500 };
 
@@ -152,7 +153,7 @@ function mergeLegacySlides(items, legacyProps) {
 export function CarouselBlock({
   items, autoplay = true, autoplaySpeed = 'normal', loop = true, shuffleOnLoop = false, pauseOnHover = true,
   showArrows = true, showDots = true, transition = 'slide', aspectRatio = '16:9', showBackground = true,
-  smoothScroll = false, smoothVisible = '3', smoothSpeed = 'normal',
+  smoothScroll = false, smoothVisible = '3', smoothSpeed = 'normal', disableEnlarge = false,
   editable, onFieldChange, onOpenSettings, activeSettingsTarget, pathPrefix,
   ...legacyProps
 }) {
@@ -196,6 +197,7 @@ export function CarouselBlock({
       smooth={smoothScroll}
       smoothVisible={smoothVisible}
       smoothSpeed={smoothSpeed}
+      enlarge={!disableEnlarge}
     />
   );
 }
@@ -653,7 +655,7 @@ function shuffle(arr) {
   return a;
 }
 
-function LiveCarousel({ items, autoplay, autoplaySpeed, loop, shuffleOnLoop, pauseOnHover, showArrows, showDots, transition, aspectRatio, fit, showBackground, smooth, smoothVisible, smoothSpeed }) {
+function LiveCarousel({ items, autoplay, autoplaySpeed, loop, shuffleOnLoop, pauseOnHover, showArrows, showDots, transition, aspectRatio, fit, showBackground, smooth, smoothVisible, smoothSpeed, enlarge }) {
   const [index, setIndex] = React.useState(0);
   // The actually-displayed order -- identical to `items` unless
   // shuffleOnLoop has reshuffled it after a full pass (see `go` below).
@@ -705,6 +707,7 @@ function LiveCarousel({ items, autoplay, autoplaySpeed, loop, shuffleOnLoop, pau
   }, [smooth, autoplay, paused, index, autoplaySpeed, go]);
 
   function handleKeyDown(e) {
+    if (!e.currentTarget.contains(e.target)) return; // keys pressed in an enlarged photo (drawn outside the carousel)
     if (e.key === 'ArrowLeft') go(index - 1);
     if (e.key === 'ArrowRight') go(index + 1);
   }
@@ -742,7 +745,7 @@ function LiveCarousel({ items, autoplay, autoplaySpeed, loop, shuffleOnLoop, pau
     >
       {smooth ? (
         <div style={{ position: 'relative' }}>
-          <TickerTrack items={order} visible={smoothVisible} speed={smoothSpeed} paused={paused} fit={fit} aspectRatio={aspectRatio} showBackground={showBackground} />
+          <TickerTrack items={order} visible={smoothVisible} speed={smoothSpeed} paused={paused} fit={fit} aspectRatio={aspectRatio} showBackground={showBackground} enlarge={enlarge} />
           {pauseButton}
         </div>
       ) : (
@@ -755,14 +758,14 @@ function LiveCarousel({ items, autoplay, autoplaySpeed, loop, shuffleOnLoop, pau
         {transition === 'fade' ? (
           order.map((item, i) => (
             <div key={item.id ?? i} style={{ ...(fit ? { gridArea: '1 / 1' } : { position: 'absolute', inset: 0 }), opacity: i === index ? 1 : 0, transition: 'opacity var(--duration-standard)', pointerEvents: i === index ? 'auto' : 'none' }}>
-              <Slide item={item} eager={i === 0} showBackground={showBackground} />
+              <Slide item={item} eager={i === 0} showBackground={showBackground} enlarge={enlarge} />
             </div>
           ))
         ) : (
           <div style={{ display: 'flex', width: '100%', height: fit ? undefined : '100%', transform: `translateX(-${index * 100}%)`, transition: 'transform var(--duration-standard) var(--ease-standard)' }}>
             {order.map((item, i) => (
               <div key={item.id ?? i} style={{ flex: '0 0 100%', height: fit ? undefined : '100%' }}>
-                <Slide item={item} eager={i === 0} showBackground={showBackground} />
+                <Slide item={item} eager={i === 0} showBackground={showBackground} enlarge={enlarge} />
               </div>
             ))}
           </div>
@@ -834,7 +837,7 @@ export function tickerLayout(slideCount, visible, speed, rowWidth = TICKER_REFER
 // Respecting "reduce motion": no animation, and the row scrolls by hand instead.
 const TICKER_CSS = `@keyframes alta-ticker{from{transform:translateX(0)}to{transform:translateX(-50%)}}@media (prefers-reduced-motion: reduce){.alta-ticker__track{animation:none!important}.alta-ticker{overflow-x:auto!important}}`;
 
-function TickerTrack({ items, visible, speed, paused, fit, aspectRatio, showBackground }) {
+function TickerTrack({ items, visible, speed, paused, fit, aspectRatio, showBackground, enlarge }) {
   // Measured so the pace is the same on every screen width (see tickerLayout).
   const rowRef = React.useRef(null);
   const [rowWidth, setRowWidth] = React.useState(TICKER_REFERENCE_WIDTH);
@@ -860,6 +863,9 @@ function TickerTrack({ items, visible, speed, paused, fit, aspectRatio, showBack
       >
         {track.map((item, i) => {
           const isCopy = i >= base.length;
+          // Copies of photos stay clickable (they're on screen half the time);
+          // they're only taken out of the tab order. Other copies are inert.
+          const clickablePhoto = item.type === 'media' || (item.type === 'image' && !item.props.link);
           return (
             // The second copy exists only to make the loop seamless: hidden from
             // assistive tech and unfocusable, so every slide is announced and
@@ -867,11 +873,11 @@ function TickerTrack({ items, visible, speed, paused, fit, aspectRatio, showBack
             <div
               key={`${item.id ?? 'slide'}-${i}`}
               aria-hidden={isCopy || undefined}
-              inert={isCopy || undefined}
+              inert={(isCopy && !clickablePhoto) || undefined}
               style={{ flex: `0 0 ${layout.itemBasisPct}%`, minWidth: 0, padding: '0 var(--space-2)', boxSizing: 'border-box', ...(fit ? {} : { aspectRatio: ratioToCss(aspectRatio) }) }}
             >
               <div style={{ height: '100%', borderRadius: 'var(--radius-lg)', overflow: 'hidden', boxShadow: showBackground ? 'var(--shadow-sm)' : 'none' }}>
-                <Slide item={item} eager={i < layout.perView} showBackground={showBackground} />
+                <Slide item={item} eager={i < layout.perView} showBackground={showBackground} enlarge={enlarge} isCopy={isCopy} />
               </div>
             </div>
           );
@@ -884,8 +890,8 @@ function TickerTrack({ items, visible, speed, paused, fit, aspectRatio, showBack
 // Dispatches a live (read-only) slide to its renderer: the original
 // image+heading/caption overlay for 'media' slides, or the nested block's
 // own component for everything else (see AddBlockButton's excludeTypes above).
-function Slide({ item, eager, showBackground = true }) {
-  if (item.type === 'media') return <MediaSlide {...item.props} eager={eager} showBackground={showBackground} />;
+function Slide({ item, eager, showBackground = true, enlarge, isCopy }) {
+  if (item.type === 'media') return <MediaSlide {...item.props} eager={eager} showBackground={showBackground} enlarge={enlarge} isCopy={isCopy} />;
   const Component = BLOCK_COMPONENTS[item.type];
   if (!Component) return null;
   return (
@@ -902,7 +908,8 @@ function Slide({ item, eager, showBackground = true }) {
 // correctly treats them as offscreen and defers them regardless of the
 // active index. See ImageBlock.jsx/DirectoryTeaserBlock.jsx etc. for the
 // same loading="lazy" treatment on other public-facing content images.
-function MediaSlide({ image, heading, caption, headingStyle, captionStyle, link, eager, showBackground = true }) {
+function MediaSlide({ image, heading, caption, headingStyle, captionStyle, link, eager, showBackground = true, enlarge, isCopy }) {
+  const [open, setOpen] = React.useState(false);
   // Auto-filled from a source with no photo of its own (e.g. a calendar
   // event) -- shown as centered text on a plain surface instead of the
   // usual image-with-bottom-overlay treatment.
@@ -915,9 +922,21 @@ function MediaSlide({ image, heading, caption, headingStyle, captionStyle, link,
       </MediaSlideLink>
     );
   }
+  const alt = htmlToPlainText(heading);
+  const photo = <img src={image} alt={alt} loading={eager ? 'eager' : 'lazy'} style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} />;
   return (
-    <MediaSlideLink link={link} style={{ position: 'relative', width: '100%', height: '100%' }}>
-      <img src={image} alt={htmlToPlainText(heading)} loading={eager ? 'eager' : 'lazy'} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+    <MediaSlideLink link={link} tabIndex={isCopy ? -1 : undefined} style={{ position: 'relative', width: '100%', height: '100%' }}>
+      {/* A photo with a link goes to the link; any other photo enlarges. */}
+      {enlarge && !link ? (
+        <button type="button" onClick={() => setOpen(true)} tabIndex={isCopy ? -1 : undefined} aria-label={alt ? `Enlarge photo: ${alt}` : 'Enlarge photo'} style={{ display: 'block', width: '100%', height: '100%', padding: 0, border: 'none', background: 'none', cursor: 'zoom-in' }}>
+          {photo}
+        </button>
+      ) : photo}
+      {open && (
+        <ImageOverlay onClose={() => setOpen(false)} label={alt}>
+          <img src={image} alt={alt} style={{ maxWidth: '100%', maxHeight: '100%', minHeight: 0, borderRadius: 'var(--radius-md)' }} />
+        </ImageOverlay>
+      )}
       {(heading || caption) && (
         <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 'var(--space-4)', background: 'linear-gradient(transparent, rgba(0,0,0,0.65))', color: '#fff' }}>
           {heading && <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--fs-subheading)', ...textStyleToCss(headingStyle) }}><RichText inline text={heading} /></div>}
@@ -931,9 +950,9 @@ function MediaSlide({ image, heading, caption, headingStyle, captionStyle, link,
 // A slide with a Link set (see the editor's Link field above) becomes a real
 // <a> on the live site; without one it's a plain <div> -- same content shape
 // either way, so MediaSlide doesn't need two near-duplicate render paths.
-function MediaSlideLink({ link, style, children }) {
+function MediaSlideLink({ link, style, tabIndex, children }) {
   if (!link) return <div style={style}>{children}</div>;
-  return <a href={link} style={{ ...style, display: 'block', textDecoration: 'none', color: 'inherit' }}>{children}</a>;
+  return <a href={link} tabIndex={tabIndex} style={{ ...style, display: 'block', textDecoration: 'none', color: 'inherit' }}>{children}</a>;
 }
 
 function arrowStyle(side) {
