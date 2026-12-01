@@ -27,7 +27,7 @@ export function InstagramFrame({ src, title }) {
   }, [src]);
 
   return (
-    <div style={{ maxWidth: 540, margin: '0 auto', minHeight: height ? undefined : 480 }}>
+    <div style={{ width: '100%', minHeight: height ? undefined : 480 }}>
       {listening && (
         <iframe
           ref={ref}
