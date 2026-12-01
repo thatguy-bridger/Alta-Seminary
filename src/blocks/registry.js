@@ -189,8 +189,8 @@ export const BLOCK_REGISTRY = {
     description: 'Embed a YouTube video, Google Map, Spotify track, or other external content.',
     defaultProps: { embedType: 'youtube', url: '', caption: '', aspectRatio: '16:9', clickToLoad: true },
     fields: [
-      { key: 'embedType', kind: 'select', label: 'Provider', options: [{value:'youtube',label:'YouTube'},{value:'vimeo',label:'Vimeo'},{value:'google-maps',label:'Google Maps'},{value:'spotify',label:'Spotify'},{value:'custom',label:'Custom (paste any embed URL)'}] },
-      { key: 'url', kind: 'text', label: 'Paste the video/page URL (any normal share link works for YouTube, Vimeo, Spotify -- for Google Maps, paste its "Embed a map" link, or the whole <iframe> snippet it gives you)', inline: false },
+      { key: 'embedType', kind: 'select', label: 'Provider', options: [{value:'youtube',label:'YouTube'},{value:'vimeo',label:'Vimeo'},{value:'google-maps',label:'Google Maps'},{value:'spotify',label:'Spotify'},{value:'instagram',label:'Instagram'},{value:'custom',label:'Custom (paste any embed URL)'}] },
+      { key: 'url', kind: 'text', label: 'Paste the video/page URL (any normal share link works for YouTube, Vimeo, Spotify -- for Google Maps, paste its "Embed a map" link, or the whole <iframe> snippet it gives you; for Instagram, paste a post/reel link or its whole embed code)', inline: false },
       { key: 'caption', kind: 'text', label: 'Caption' },
       { key: 'aspectRatio', kind: 'select', label: 'Aspect ratio', options: [{value:'16:9',label:'16:9'},{value:'4:3',label:'4:3'},{value:'1:1',label:'1:1'}] },
       { key: 'clickToLoad', kind: 'toggle', label: 'Click to load (faster page, more private -- recommended)' },
@@ -556,6 +556,7 @@ export const ALLOWED_EMBED_HOSTS = [
   'player.vimeo.com',
   'www.google.com', 'maps.google.com',
   'open.spotify.com',
+  'www.instagram.com',
 ];
 
 export function isAllowedEmbedUrl(url) {
@@ -565,6 +566,28 @@ export function isAllowedEmbedUrl(url) {
   } catch {
     return false;
   }
+}
+
+// Instagram's "Embed" button copies a <blockquote> plus a <script>. Neither is
+// ever put on the page: only the post's address is read out of it, and the post
+// is shown in Instagram's own /embed/ frame. Also accepts a plain post or reel
+// link. Returns '' for anything that isn't an Instagram post.
+export function instagramEmbedUrl(raw) {
+  if (!raw) return '';
+  const permalink = raw.match(/data-instgrm-permalink=["']([^"']+)["']/i);
+  let parsed;
+  try {
+    parsed = new URL((permalink ? permalink[1] : raw).trim());
+  } catch {
+    return '';
+  }
+  if (!/^(www\.)?instagram\.com$/.test(parsed.hostname)) return '';
+  // The optional first segment covers instagram.com/<username>/reel/<id>/ links.
+  const post = parsed.pathname.match(/^\/(?:[\w.]+\/)?(p|reels?|tv)\/([\w-]+)/);
+  if (!post) return '';
+  const kind = post[1] === 'reels' ? 'reel' : post[1];
+  const captioned = /\sdata-instgrm-captioned/i.test(raw) || parsed.pathname.endsWith('/embed/captioned/');
+  return `https://www.instagram.com/${kind}/${post[2]}/embed/${captioned ? 'captioned/' : ''}`;
 }
 
 // Admins paste whatever URL they actually have -- a youtu.be share link, a
@@ -579,6 +602,9 @@ export function isAllowedEmbedUrl(url) {
 // needs the "Share > Embed a map" link/snippet.
 export function normalizeEmbedUrl(embedType, rawUrl) {
   if (!rawUrl) return '';
+  // Checked first, whichever provider is selected.
+  const instagram = instagramEmbedUrl(rawUrl);
+  if (instagram) return instagram;
   // Google Maps' own "Share > Embed a map" panel hands you the WHOLE
   // <iframe src="..." width="600" ...></iframe> snippet to copy, not a
   // bare URL -- an admin pasting that verbatim (the natural thing to copy)

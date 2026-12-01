@@ -1,5 +1,6 @@
 import React from 'react';
-import { isAllowedEmbedUrl, normalizeEmbedUrl } from './registry.js';
+import { isAllowedEmbedUrl, normalizeEmbedUrl, instagramEmbedUrl } from './registry.js';
+import { InstagramFrame } from './InstagramFrame.jsx';
 import { EditableText } from '../admin-app/builder/EditableText.jsx';
 import { textStyleToCss } from '../admin-app/builder/textStyle.js';
 import { RichText } from './richText.jsx';
@@ -12,6 +13,7 @@ const PROVIDER_LABEL = {
   vimeo: 'Vimeo video',
   'google-maps': 'map',
   spotify: 'Spotify player',
+  instagram: 'Instagram post',
   custom: 'embed',
 };
 
@@ -19,10 +21,13 @@ export function EmbedBlock({ embedType = 'youtube', url, caption, aspectRatio = 
   const [loaded, setLoaded] = React.useState(!clickToLoad);
   const embedUrl = normalizeEmbedUrl(embedType, url);
   const valid = embedUrl && isAllowedEmbedUrl(embedUrl);
+  // Instagram posts set their own height, so they skip the fixed aspect-ratio box (and click-to-load).
+  const isInstagram = !!instagramEmbedUrl(url);
   if (!editable && !valid) return null;
 
   return (
     <figure style={{ margin: 0 }}>
+      {isInstagram ? <InstagramFrame src={embedUrl} title={htmlToPlainText(caption) || 'Instagram post'} /> : (
       <div style={{ position: 'relative', paddingBottom: RATIO[aspectRatio] || RATIO['16:9'], borderRadius: 'var(--radius-lg)', overflow: 'hidden', boxShadow: 'var(--shadow-sm)', background: 'var(--surface-sunken)' }}>
         {valid && (loaded || editable) ? (
           <iframe
@@ -44,10 +49,11 @@ export function EmbedBlock({ embedType = 'youtube', url, caption, aspectRatio = 
           </button>
         ) : editable ? (
           <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontFamily: 'var(--font-sans)', fontSize: 'var(--fs-small)', textAlign: 'center', padding: 'var(--space-4)' }}>
-            Add a YouTube, Vimeo, Google Maps, or Spotify URL in the settings panel →
+            Add a YouTube, Vimeo, Google Maps, Spotify, or Instagram link in the settings panel →
           </div>
         ) : null}
       </div>
+      )}
       {(editable || caption) && (
         <figcaption style={{ fontFamily: 'var(--font-sans)', fontSize: 'var(--fs-caption)', color: 'var(--text-muted)', marginTop: 'var(--space-2)', textAlign: 'center', ...textStyleToCss(captionStyle) }}>
           {editable ? (
